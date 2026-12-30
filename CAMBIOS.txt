@@ -1,0 +1,4 @@
+• Primera versión de Pro Player: vídeo y música con el motor de VLC
+• Vídeos, Música, Carpetas y USB, enlaces de internet y listas .m3u
+• Subtítulos, pistas de audio, ecualizador, velocidad, ventanita y apagado automático
+• Sigue por donde lo dejaste y obedece a los mandos del volante
