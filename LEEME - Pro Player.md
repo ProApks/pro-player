@@ -2,9 +2,9 @@
 
 Reproductor propio de vídeo y música para el móvil (Xiaomi Redmi 13 Pro 5G) y la pantalla del coche (Junsun V9). Pedido por Francisco el 30-dic-2026: «que reproduzca todos los formatos de audio y vídeo».
 
-- **Repositorio (previsto):** https://github.com/ProApks/pro-player
-- **Descarga (cuando se publique):** https://github.com/ProApks/pro-player/releases/tag/ultima → `ProPlayer.apk`
-- **Estado (30-dic-2026):** código terminado, **sin compilar ni publicar**: falta que Francisco cree el repo. La interfaz está probada en navegador (393×873, 873×393 y 1280×720) y el Java está revisado con tipos simulados, pero **no se ha probado en ningún aparato**.
+- **Repositorio :** https://github.com/ProApks/pro-player
+- **Descarga :** https://github.com/ProApks/pro-player/releases/tag/ultima → `ProPlayer.apk`
+- **Estado (30-dic-2026):** primera versión publicada, compilada en GitHub. La interfaz está probada en navegador (393×873, 873×393 y 1280×720); **falta probarla en el Xiaomi y en la Junsun**.
 
 ## 1. Qué hace
 | Pestaña | Funciones |
@@ -12,7 +12,7 @@ Reproductor propio de vídeo y música para el móvil (Xiaomi Redmi 13 Pro 5G) y
 | **Vídeos** | Miniaturas, carpetas, buscar, ordenar y «Seguir viendo» (recuerda dónde ibas en archivos de más de 5 min) |
 | **Música** | Canciones, álbumes, artistas y favoritas; aleatorio |
 | **Carpetas** | Memoria, SD y USB; elegir archivos a mano (también Drive); abrir un enlace (http, rtsp, .m3u, .m3u8) |
-| **Ajustes** | Qué hacer al salir de un vídeo, tamaño de subtítulos, chip de vídeo sí/no, ecualizador, volumen hasta 200 %, 6 colores, actualización |
+| **Ajustes** | Qué hacer al salir de un vídeo, tamaño de subtítulos, chip de vídeo sí/no, ecualizador, volumen hasta 200 %, 8 temas de colores y efecto al reproducir (Ondas, Aura, Barras), actualización |
 
 **Reproductor:** ⏮ −10 ⏯ +10 ⏭, pistas de audio y subtítulos (y cargar un .srt), retraso de audio y subtítulos, formato de imagen, velocidad 0,5–3×, solo audio, ventanita (Android 8+), bloquear, apagado automático, repetir y aleatorio.
 **Gestos en el vídeo:** un toque = botones; doble toque a los lados = 10 s; doble toque en el centro = pausa; deslizar a los lados = avanzar; arriba/abajo a la derecha = volumen, a la izquierda = brillo.
@@ -30,7 +30,7 @@ Motor **libVLC 3.6.5** (`org.videolan.android:libvlc-all`, licencia LGPL 2.1): t
 | `Library.java` | Biblioteca de Android, carpetas y USB, miniaturas |
 | `MainActivity.java` | Vídeo (`VLCVideoLayout`) debajo y WebView transparente encima; puente `Android.*`; ventanita; permisos |
 | `Updater.java` / `InstallReceiver.java` | Actualizaciones desde la release «ultima» (receptor no accesible para otras apps) |
-| `assets/` | `index.html`, `style.css`, `app.js` (interfaz), letra DM Sans (OFL) |
+| `assets/` | `index.html`, `style.css`, `app.js` (interfaz), letra Poppins |
 
 Paquete `es.proplayer.app`, minSdk 23, targetSdk 34, solo ARM (arm64 y armv7).
 **Firma:** `app/pro-player.jks`, alias `proplayer`, contraseña `proplayer2026`. **No cambiarla nunca.**
@@ -39,6 +39,7 @@ Paquete `es.proplayer.app`, minSdk 23, targetSdk 34, solo ARM (arm64 y armv7).
 Escribir las novedades en `CAMBIOS.txt`, commit y push a `main`. GitHub Actions compila, firma y publica `ProPlayer.apk` + `version.txt` en «ultima». La versión se numera sola (`1.0.<nº>`).
 
 ## 5. Decisiones
+- **30-dic: aspecto como Pro Radio** (pedido por Francisco): mismos 8 temas, fondo azul-morado, Poppins, barra de pestañas arriba con la hora y reproductor a la izquierda en horizontal. En vertical, pestañas abajo. El estilo está copiado en su propio `style.css`; no se comparte código.
 - **libVLC y no Media3** (lo que usa Pro Radio): Media3 depende de los decodificadores de cada aparato y no abre AVI/DivX, WMA, RMVB, APE…
 - **Permisos:** solo lectura de vídeo y música. «Acceso a todos los archivos» es opcional (pestaña Carpetas en Android 11+). Sin acceso a notificaciones ni accesibilidad (Play Protect).
 - **Código Pro:** no lo lleva en la primera versión.

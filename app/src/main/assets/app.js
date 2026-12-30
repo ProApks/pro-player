@@ -23,13 +23,32 @@ const IC = {
 const ic = n => '<svg viewBox="0 0 24 24">' + IC[n] + '</svg>';
 const ib = (n, act, label, cls, extra) => '<button class="ib ' + (cls || '') + '" data-act="' + act + '" aria-label="' + label + '">' + ic(n) + (extra || '') + '</button>';
 
-const THEMES = { azul: ['#33ccff', '#04121b'], naranja: ['#ff9f1c', '#1f1200'], verde: ['#3ddc97', '#04190f'], rosa: ['#ff6fa3', '#22040f'], lila: ['#b39bff', '#120a2b'], rojo: ['#ff6b5e', '#210503'] };
-let theme = store.get('theme', 'azul');
-function paint() { const t = THEMES[theme] || THEMES.azul; document.documentElement.style.setProperty('--a', t[0]); document.documentElement.style.setProperty('--on', t[1]); }
+/* Los mismos 8 temas que Pro Radio */
+const THEMES = {
+  neon: { n: 'Neón', a1: '#3ee7ff', a2: '#b04dff', bg: '#0c0f2e', g1: '#2b2273', g2: '#3a1561', panel: '#1a1d4a' },
+  hielo: { n: 'Azul hielo', a1: '#6cc4ff', a2: '#4d6bff', bg: '#08101f', g1: '#12305e', g2: '#1a2160', panel: '#14213f' },
+  bosque: { n: 'Esmeralda', a1: '#5cffb0', a2: '#17b4d8', bg: '#06151a', g1: '#0d3a35', g2: '#0b2a45', panel: '#10302f' },
+  sunset: { n: 'Atardecer', a1: '#ffb347', a2: '#ff4f8b', bg: '#150b1c', g1: '#4a1b3d', g2: '#5a2a12', panel: '#2c1530' },
+  rojo: { n: 'Deportivo', a1: '#ff5a4d', a2: '#ff9a3c', bg: '#110a0b', g1: '#3d1015', g2: '#2e1a0b', panel: '#2a1517' },
+  oro: { n: 'Oro', a1: '#ffd36b', a2: '#ff9100', bg: '#110f09', g1: '#3a2f12', g2: '#2c1b08', panel: '#29230f' },
+  rosa: { n: 'Rosa', a1: '#ff7ad9', a2: '#9b5cff', bg: '#140a1a', g1: '#4a1749', g2: '#2a1460', panel: '#2a1336' },
+  grafito: { n: 'Grafito', a1: '#e6e9f5', a2: '#8a93b8', bg: '#0d0e12', g1: '#272a33', g2: '#1c1e26', panel: '#1f222b' }
+};
+let theme = store.get('theme', 'neon'), fx = store.get('fx', 'ondas');
+if (!THEMES[theme]) theme = 'neon';
+const rgb = h => { const n = parseInt(h.slice(1), 16); return [n >> 16, n >> 8 & 255, n & 255].join(','); };
+function paint() {
+  const t = THEMES[theme], st = document.documentElement.style;
+  ['a1', 'a2', 'bg', 'g1', 'g2', 'panel'].forEach(k => st.setProperty('--' + k, t[k]));
+  st.setProperty('--a1rgb', rgb(t.a1)); st.setProperty('--a2rgb', rgb(t.a2));
+  ['none', 'ondas', 'aura', 'barras'].forEach(k => document.body.classList.toggle('fx-' + k, k === fx));
+}
 paint();
+function hora() { const d = new Date(); $('#clock').textContent = String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); }
+hora(); setInterval(hora, 5000);
 
 /* ===================== estado ===================== */
-let S = { i: -1, n: 0, pos: 0, len: 0 }, Q = [], acc = J(A.access(), {}), lib = null, favs = store.get('favs', {});
+let S = { i: -1, n: 0, pos: 0, len: 0, rate: 1 }, Q = [], acc = J(A.access(), {}), lib = null, favs = store.get('favs', {});
 let tab = store.get('tab', 'videos'), search = null, vFolder = '', mMode = 'songs', mGroup = null, path = [], cur = null, roots = null;
 let sortBy = store.get('sort', 'date'), listNow = [], open = false, audioOnly = false, locked = false, uiT = 0, dragging = false, lastVideo = null, oriented = '';
 let scaleN = 0, sheetName = '', audDelay = 0, subDelay = 0, tracks = null, presets = null, prefs = J(A.prefs(), {}), shown = 0;
@@ -44,15 +63,16 @@ const slim = l => JSON.stringify(l.map(x => ({ u: x.u, t: x.t, s: x.s || '', k: 
 
 function draw() {
   $('#tabs').innerHTML = TABS.map(t => '<button data-tab="' + t[0] + '" class="' + (tab === t[0] ? 'on' : '') + '">' + ic(t[1]) + t[2] + '</button>').join('');
+  document.body.classList.toggle('cfg', tab === 'settings');
   ({ videos: drawVideos, music: drawMusic, folders: drawFolders, settings: drawSettings })[tab]();
   $('#view').scrollTop = 0;
 }
 
 function head(title, o) {
   o = o || {};
-  let h = '<div class="h1">' + (o.back ? ib('back', 'up', 'Atrás') : '') + '<h1 class="el">' + esc(title) + '</h1>' + (o.btns || '') + '</div>';
+  let h = o.back ? ib('back', 'up', 'Atrás') + '<h1 class="el">' + esc(title) + '</h1>' : o.search ? '<div class="chips">' + (o.chips || '') + '</div>' : '';
+  if (h) h = '<div class="h1">' + h + (o.btns || '') + '</div>';
   if (search !== null && o.search) h += '<input id="q" placeholder="Buscar" value="' + esc(search) + '">';
-  if (o.chips) h += '<div class="chips">' + o.chips + '</div>';
   $('#head').innerHTML = h;
   const q = $('#q');
   if (q) q.oninput = () => { search = q.value; (tab === 'videos' ? listVideos : listMusic)(); };
@@ -81,7 +101,7 @@ const vCard = (x, i, at) => {
   const p = resumes[x.u];
   return '<button class="card" data-' + (at || 'i') + '="' + i + '"><div class="th">' + ic(x.k === 'a' ? 'music' : 'video') + (local(x) ? thumb(x) : '') + (x.d ? '<span class="tm">' + clock(x.d) + '</span>' : '') + (p && x.d ? '<span class="pg" style="width:' + Math.min(100, p.p / x.d * 100) + '%"></span>' : '') + '</div><b>' + esc(x.t) + '</b><i class="el">' + esc([x.h ? Math.min(x.w, x.h) + 'p' : '', size(x.z)].filter(Boolean).join(' · ') || x.s) + '</i></button>';
 };
-const row = (x, i) => '<button class="row ' + (S.u === x.u ? 'on' : '') + '" data-i="' + i + '" data-u="' + esc(x.u) + '"><span class="ic">' + ic(x.k === 'v' ? 'video' : x.k === 'a' ? 'music' : 'list') + (local(x) && x.k !== 'u' ? thumb(x) : '') + '</span><span class="tx"><b class="el">' + esc(x.t) + '</b><i class="el">' + esc([x.s, x.al || size(x.z)].filter(Boolean).join(' · ')) + '</i></span>' + (x.d ? '<span class="rt">' + clock(x.d) + '</span>' : '') + '</button>';
+const row = (x, i) => '<div role="button" class="row li ' + (S.u === x.u ? 'on' : '') + '" data-i="' + i + '" data-u="' + esc(x.u) + '"><span class="num">' + (i + 1) + '</span><span class="ic">' + ic(x.k === 'v' ? 'video' : x.k === 'a' ? 'music' : 'list') + (local(x) && x.k !== 'u' ? thumb(x) : '') + '</span><span class="tx"><b class="el">' + esc(x.t) + '</b><i class="el">' + esc([x.s, x.al || size(x.z)].filter(Boolean).join(' · ')) + '</i></span><span class="vz"><u></u><u></u><u></u></span>' + (x.d ? '<span class="rt">' + clock(x.d) + '</span>' : '') + (x.k === 'a' ? '<button class="hb ' + (favs[x.u] ? 'on' : '') + '" data-fv="' + i + '" aria-label="Favorita">' + ic(favs[x.u] ? 'heartOn' : 'heart') + '</button>' : '') + '</div>';
 
 let resumes = {}, going = [];
 function drawVideos() {
@@ -126,17 +146,17 @@ function drawFolders() {
     const f = path[path.length - 1];
     head(f.n, { back: 1, btns: ib('play', 'playAll', 'Reproducir todo') });
     if (!cur || cur.p !== f.p) { $('#view').innerHTML = '<div class="empty"><p>Abriendo…</p></div>'; A.list(f.p); return; }
-    const dirs = cur.dirs.map((d, i) => '<button class="row" data-dir="' + i + '"><span class="ic">' + ic('folder') + '</span><span class="tx"><b class="el">' + esc(d.n) + '</b></span></button>').join('');
+    const dirs = cur.dirs.map((d, i) => '<button class="row li" data-dir="' + i + '"><span class="ic">' + ic('folder') + '</span><span class="tx"><b class="el">' + esc(d.n) + '</b></span></button>').join('');
     if (cur.denied) { $('#view').innerHTML = '<div class="empty">' + ic('lock') + '<h2>Android no deja abrir esta carpeta</h2><p>Puedes elegir los archivos a mano: funciona siempre.</p><button class="btn" data-act="pick">Elegir archivos</button></div>'; return; }
     if (!cur.dirs.length && !cur.files.length) { $('#view').innerHTML = none('Carpeta sin vídeos ni música', 'Aquí solo salen los archivos que se pueden reproducir.'); return; }
     fill(dirs, cur.files, row); return;
   }
   head('Carpetas');
   listNow = [];
-  let h = '<button class="row" data-act="pick"><span class="ic">' + ic('open') + '</span><span class="tx"><b>Elegir archivos…</b><i>Memoria, USB, Google Drive</i></span></button>'
-    + '<button class="row" data-act="url"><span class="ic">' + ic('link') + '</span><span class="tx"><b>Abrir un enlace…</b><i>Vídeo o emisora de internet, listas .m3u</i></span></button><div class="sec">En este aparato</div>';
+  let h = '<button class="row li" data-act="pick"><span class="ic">' + ic('open') + '</span><span class="tx"><b>Elegir archivos…</b><i>Memoria, USB, Google Drive</i></span></button>'
+    + '<button class="row li" data-act="url"><span class="ic">' + ic('link') + '</span><span class="tx"><b>Abrir un enlace…</b><i>Vídeo o emisora de internet, listas .m3u</i></span></button><div class="sec">En este aparato</div>';
   if (!acc.all) h += '<div class="set" style="padding:16px"><p style="margin-bottom:12px">Para ver todas las carpetas y los USB, Android pide un permiso aparte: «Acceso a todos los archivos».</p><button class="btn" data-act="askAll">Activarlo</button></div>';
-  else if (roots) h += roots.map((r, i) => '<button class="row" data-root="' + i + '"><span class="ic">' + ic(i ? 'usb' : 'folder') + '</span><span class="tx"><b class="el">' + esc(r.n) + '</b><i class="el">' + esc(r.p) + '</i></span></button>').join('') + (roots.length === 1 ? '<p style="color:var(--m);padding:12px 0">Conecta un USB y vuelve a entrar en Carpetas para verlo aquí.</p>' : '');
+  else if (roots) h += roots.map((r, i) => '<button class="row li" data-root="' + i + '"><span class="ic">' + ic(i ? 'usb' : 'folder') + '</span><span class="tx"><b class="el">' + esc(r.n) + '</b><i class="el">' + esc(r.p) + '</i></span></button>').join('') + (roots.length === 1 ? '<p style="color:var(--m);padding:12px 0">Conecta un USB y vuelve a entrar en Carpetas para verlo aquí.</p>' : '');
   $('#view').innerHTML = h;
   if (acc.all) A.roots();
 }
@@ -146,18 +166,19 @@ const seg = (name, now, ops) => '<span class="seg">' + ops.map(o => '<button dat
 const sline = (t, s, c) => '<div class="row"><span class="tx"><b>' + t + '</b>' + (s ? '<i>' + s + '</i>' : '') + '</span>' + c + '</div>';
 function drawSettings() {
   head('Ajustes');
-  $('#view').innerHTML = '<div class="sec">Vídeo</div><div class="set">'
+  $('#view').innerHTML = '<div class="grp"><div class="sec">Vídeo</div><div class="set">'
     + sline('Al salir con un vídeo puesto', '', seg('leave', prefs.leave, (acc.pip ? [['pip', 'Ventanita']] : []).concat([['audio', 'Seguir sonando'], ['pause', 'Pausar']])))
     + sline('Tamaño de los subtítulos', '', seg('subSize', prefs.subSize, [[20, 'Pequeño'], [16, 'Normal'], [12, 'Grande'], [9, 'Enorme']]))
     + sline('Usar el chip de vídeo', 'Apágalo solo si un vídeo se ve con rayas o en verde', '<button class="sw ' + (prefs.hw ? 'on' : '') + '" data-act="hw" aria-label="Usar el chip de vídeo"></button>')
-    + '</div><div class="sec">Sonido</div><div class="set">'
+    + '</div></div><div class="grp"><div class="sec">Sonido</div><div class="set">'
     + sline('Ecualizador', '', '<button class="btn g" data-act="eq">Abrir</button>')
     + sline('Subir el volumen por encima del máximo', 'Para vídeos que suenan muy bajo. Puede distorsionar', seg('boost', prefs.boost, [[100, 'No'], [130, '130 %'], [160, '160 %'], [200, '200 %']]))
-    + '</div><div class="sec">Aspecto</div><div class="set">'
-    + sline('Color', '', '<span class="dots">' + Object.keys(THEMES).map(k => '<button data-theme="' + k + '" class="' + (k === theme ? 'on' : '') + '" style="background-color:' + THEMES[k][0] + '" aria-label="' + k + '"></button>').join('') + '</span>')
-    + '</div><div class="sec">Aplicación</div><div class="set">'
+    + '</div></div><div class="grp"><div class="sec">Aspecto</div><div class="set">'
+    + sline('Tema de colores', THEMES[theme].n, '<span class="dots">' + Object.keys(THEMES).map(k => '<button data-theme="' + k + '" class="' + (k === theme ? 'on' : '') + '" style="background:linear-gradient(135deg,' + THEMES[k].a1 + ' 45%,' + THEMES[k].a2 + ' 55%) border-box" aria-label="' + THEMES[k].n + '"></button>').join('') + '</span>')
+    + sline('Efecto al reproducir', '', seg('fx', fx, [['none', 'No'], ['ondas', 'Ondas'], ['aura', 'Aura'], ['barras', 'Barras']]))
+    + '</div></div><div class="grp"><div class="sec">Aplicación</div><div class="set">'
     + sline('Pro Player ' + esc(prefs.version), 'Usa el motor libre de VLC (libVLC, licencia LGPL)', '<button class="btn g" data-act="upd">Buscar actualización</button>')
-    + sline('Buscar archivos nuevos', '', '<button class="btn g" data-act="reload">Actualizar listas</button>') + '</div>';
+    + sline('Buscar archivos nuevos', '', '<button class="btn g" data-act="reload">Actualizar listas</button>') + '</div></div>';
 }
 
 /* ===================== reproductor ===================== */
@@ -177,31 +198,48 @@ function drawPlayer() {
   P.className = (v ? 'v' : 'a') + (P.classList.contains('hideui') && v ? ' hideui' : '');
   $('#top').innerHTML = ib('down', 'close', 'Volver') + '<div class="tx">' + (v ? '<b class="el">' + esc(S.t) + '</b><i class="el">' + esc(S.s) + '</i>' : '') + '</div>'
     + (S.v && audioOnly ? '<button class="btn" data-act="seeVideo">' + ic('video') + 'Ver vídeo</button>' : '') + (v ? ib('cc', 'tracks', 'Audio y subtítulos') : '') + ib('list', 'queue', 'Lista') + ib('more', 'more', 'Más');
-  $('#mid').innerHTML = '<button class="big" data-act="prev" aria-label="Anterior">' + ic('prev') + '</button><button class="big" data-act="b10" aria-label="10 segundos atrás">' + ic('back10') + '<em>10</em></button><button class="big pl" data-act="toggle" aria-label="Reproducir o pausar">' + ic(S.playing ? 'pause' : 'play') + '</button><button class="big" data-act="f10" aria-label="10 segundos adelante">' + ic('fwd10') + '<em>10</em></button><button class="big" data-act="next" aria-label="Siguiente">' + ic('next') + '</button>';
-  const badge = t => t ? '<em>' + t + '</em>' : '';
-  $('#bot').innerHTML = '<div class="tl"><span id="t0"></span><input type="range" id="bar" min="0" max="1000" aria-label="Posición"><span id="t1"></span></div><div class="tools">'
+  $('#mid').innerHTML = '<button class="big" data-act="prev" aria-label="Anterior">' + ic('prev') + '</button><button class="big" data-act="b10" aria-label="10 segundos atrás">' + ic('back10') + '<em>10</em></button><button class="pl" data-act="toggle" aria-label="Reproducir o pausar">' + ic(S.playing ? 'pause' : 'play') + '</button><button class="big" data-act="f10" aria-label="10 segundos adelante">' + ic('fwd10') + '<em>10</em></button><button class="big" data-act="next" aria-label="Siguiente">' + ic('next') + '</button>';
+  $('#bot').innerHTML = TL + '<div class="tools">'
     + (v ? ib('lock', 'lock', 'Bloquear pantalla') + ib('ear', 'onlyAudio', 'Solo audio') + ib('fit', 'scale', 'Formato de imagen') + ib('speed', 'speed', 'Velocidad', S.rate !== 1 ? 'on' : '', badge(S.rate !== 1 && S.rate + '×')) + ib('rotate', 'rotate', 'Girar') + (acc.pip ? ib('pip', 'pip', 'Ventanita') : '')
-      : ib('shuffle', 'shuffle', 'Aleatorio', S.shuffle ? 'on' : '') + ib('repeat', 'repeat', 'Repetir', S.repeat ? 'on' : '', badge(S.repeat === 2 && '1')) + ib(favs[S.u] ? 'heartOn' : 'heart', 'fav', 'Favorita', favs[S.u] ? 'on' : '') + ib('eq', 'eq', 'Ecualizador') + ib('speed', 'speed', 'Velocidad', S.rate !== 1 ? 'on' : '', badge(S.rate !== 1 && S.rate + '×')) + ib('moon', 'sleep', 'Apagado automático', S.sleep ? 'on' : '')) + '</div>';
-  if (!v) $('#aud').innerHTML = '<div class="th">' + ic(S.v ? 'video' : 'music') + (S.u && local(S) ? thumb({ u: S.u, k: S.v ? 'v' : 'a' }) : '') + '</div><div class="tx"><h2>' + esc(S.t) + '</h2><p class="el">' + esc(S.s) + '</p></div>';
-  const bar = $('#bar');
-  bar.oninput = () => { dragging = true; const t = bar.value / 1000 * S.len; $('#t0').textContent = clock(t); bar.style.setProperty('--v', bar.value / 10 + '%'); showUi(); };
-  bar.onchange = () => { dragging = false; if (S.len) A.seek(bar.value / 1000 * S.len); };
+      : audioTools(1)) + '</div>';
+  if (!v) $('#aud').innerHTML = art() + '<div class="tx"><span class="tag">' + tagText() + '</span><div class="st">' + esc(S.t) + '</div><div class="pr el">' + esc(S.s) + '</div>' + VIZ + '</div>';
+  ranges(); tick(); syncVideo();
+}
+const badge = t => t ? '<em>' + t + '</em>' : '';
+const audioTools = heart => ib('shuffle', 'shuffle', 'Aleatorio', S.shuffle ? 'on' : '') + ib('repeat', 'repeat', 'Repetir', S.repeat ? 'on' : '', badge(S.repeat === 2 && '1')) + (heart ? ib(favs[S.u] ? 'heartOn' : 'heart', 'fav', 'Favorita', 'heart ' + (favs[S.u] ? 'on' : '')) : '') + ib('eq', 'eq', 'Ecualizador') + ib('speed', 'speed', 'Velocidad', S.rate !== 1 ? 'on' : '', badge(S.rate !== 1 && S.rate + '×')) + ib('moon', 'sleep', 'Apagado automático', S.sleep ? 'on' : '');
+const VIZ = '<div class="viz">' + Array.from({ length: 24 }, (_, i) => '<u style="animation-duration:' + (.6 + (i * 37 % 11) / 14) + 's;animation-delay:-' + (i * 53 % 17) / 10 + 's"></u>').join('') + '</div>';
+const art = () => '<div class="artw"><s></s><u></u><u></u><u></u><div class="th">' + ic(S.v ? 'video' : 'music') + (S.u && local(S) ? thumb({ u: S.u, k: S.v ? 'v' : 'a' }) : '') + '</div></div>';
+const tagText = () => S.i < 0 ? 'LISTO' : S.playing ? 'SONANDO' : 'EN PAUSA';
+const TL = '<div class="tl"><span class="t0"></span><input type="range" class="sbar" min="0" max="1000" aria-label="Posición"><span class="t1"></span></div>';
+function ranges() {
   dragging = false;
-  tick(); syncVideo();
+  document.querySelectorAll('.sbar').forEach(b => {
+    b.oninput = () => { dragging = true; const t = b.value / 1000 * S.len; b.previousSibling.textContent = clock(t); b.style.setProperty('--v', b.value / 10 + '%'); if (open) showUi(); };
+    b.onchange = () => { dragging = false; if (S.len) A.seek(b.value / 1000 * S.len); };
+  });
+}
+/* tarjeta del reproductor a la izquierda, como en Pro Radio (pantalla en horizontal) */
+function drawSide() {
+  const no = S.i < 0;
+  $('#side').innerHTML = '<div class="ptop"><button data-act="' + (no ? 'none' : 'open') + '" aria-label="Ampliar">' + art() + '</button><div class="tx"><span class="tag">' + tagText() + '</span><div class="st">' + esc(no ? 'Elige qué poner' : S.t) + '</div><div class="pr el">' + esc(no ? 'Toca algo de la lista' : S.s) + '</div></div></div>'
+    + VIZ + TL + '<div class="ctrl"><button class="cb" data-act="prev" aria-label="Anterior">' + ic('prev') + '</button><button class="pl" data-act="toggle" aria-label="Reproducir o pausar">' + ic(S.playing ? 'pause' : 'play') + '</button><button class="cb" data-act="next" aria-label="Siguiente">' + ic('next') + '</button>'
+    + (S.v ? '<button class="cb" data-act="open" aria-label="Ver vídeo">' + ic('fit') + '</button>' : '<button class="hrt" data-act="fav" aria-label="Favorita">' + ic(favs[S.u] ? 'heartOn' : 'heart') + '</button>') + '</div><div class="tools">' + audioTools(0) + ib('list', 'queue', 'Lista') + '</div>';
 }
 function tick() {
   const k = S.len > 0 ? S.pos / S.len * 1000 : 0;
-  if (open && !dragging && $('#bar')) {
-    $('#t0').textContent = clock(S.pos); $('#t1').textContent = S.len > 0 ? clock(S.len) : S.playing && !S.buf && S.u && S.u[0] !== '/' ? 'En directo' : '--:--';
-    $('#bar').value = k; $('#bar').disabled = !(S.len > 0); $('#bar').style.setProperty('--v', k / 10 + '%');
-  }
+  if (!dragging) document.querySelectorAll('.sbar').forEach(b => {
+    b.previousSibling.textContent = clock(S.pos);
+    b.nextSibling.textContent = S.len > 0 ? clock(S.len) : S.playing && !S.buf && S.u && S.u[0] !== '/' ? 'En directo' : '--:--';
+    b.value = k; b.disabled = !(S.len > 0); b.style.setProperty('--v', k / 10 + '%');
+  });
   const m = $('#mini .bar'); if (m) m.style.width = k / 10 + '%';
   $('#spin').hidden = !(open && S.buf && S.playing);
 }
 function drawMini() {
+  drawSide(); ranges();
   const m = $('#mini'); m.hidden = S.i < 0;
-  if (S.i < 0) { m.innerHTML = ''; return; }
-  m.innerHTML = '<span class="bar"></span><button class="row" data-act="open"><span class="ic">' + ic(S.v ? 'video' : 'music') + (local(S) ? thumb({ u: S.u, k: S.v ? 'v' : 'a' }) : '') + '</span><span class="tx"><b class="el">' + esc(S.t) + '</b><i class="el">' + esc(S.s) + '</i></span></button>' + ib('prev', 'prev', 'Anterior') + ib(S.playing ? 'pause' : 'play', 'toggle', 'Reproducir o pausar') + ib('next', 'next', 'Siguiente') + ib('x', 'stop', 'Cerrar');
+  if (S.i < 0) { m.innerHTML = ''; tick(); return; }
+  m.innerHTML = '<span class="bar"></span><button class="row" data-act="open"><span class="ic">' + ic(S.v ? 'video' : 'music') + (local(S) ? thumb({ u: S.u, k: S.v ? 'v' : 'a' }) : '') + '</span><span class="tx"><b class="el">' + esc(S.t) + '</b><i class="el">' + esc(S.s) + '</i></span></button>' + ib('prev', 'prev', 'Anterior') + '<button class="pl" data-act="toggle" aria-label="Reproducir o pausar">' + ic(S.playing ? 'pause' : 'play') + '</button>' + ib('next', 'next', 'Siguiente') + ib('x', 'stop', 'Cerrar');
   tick();
 }
 function showUi() { clearTimeout(uiT); if (locked) return; $('#player').classList.remove('hideui'); uiT = setTimeout(() => { if (isVideo() && S.playing && !sheetName && !dragging) $('#player').classList.add('hideui'); }, 3800); }
@@ -274,7 +312,7 @@ $('#sheet').addEventListener('input', e => { const b = e.target.dataset.band; if
 $('#sheet').addEventListener('change', e => { if (e.target.dataset.band !== undefined) SH.eq(); });
 
 /* ===================== acciones ===================== */
-function playList(l, i, from) { if (!l.length) return; A.play(slim(l), i, from === undefined ? -1 : from); openPlayer(); }
+function playList(l, i, from) { if (!l.length) return; A.play(slim(l), i, from === undefined ? -1 : from); if (l[i].k !== 'a' || innerHeight > innerWidth) openPlayer(); }
 const ACT = {
   askRead: () => A.askRead(), askAll: () => A.askAll(), pick: () => A.pick(), url: SH.url, sort: SH.sort,
   search: () => { search = search === null ? '' : null; draw(); const q = $('#q'); if (q) q.focus(); },
@@ -282,7 +320,7 @@ const ACT = {
   playAll: () => playList(listNow, 0), playShuffle: () => { const l = mGroup || mMode === 'songs' || mMode === 'favs' ? listNow : lib ? lib.audios : []; if (!l.length) return; A.shuffle(true); playList(l, Math.floor(Math.random() * l.length)); },
   toggle: () => A.toggle(), next: () => A.next(), prev: () => A.prev(), b10: () => jump(-10000), f10: () => jump(10000),
   shuffle: () => { A.shuffle(!S.shuffle); toast(S.shuffle ? 'En orden' : 'Aleatorio'); }, repeat: () => { const r = ((S.repeat || 0) + 1) % 3; A.repeat(r); toast(['Sin repetir', 'Repetir toda la lista', 'Repetir este archivo'][r]); if (sheetName) hideSheet(); },
-  fav: () => { if (favs[S.u]) delete favs[S.u]; else favs[S.u] = { u: S.u, t: S.t, s: S.s, k: S.k, d: S.len }; store.set('favs', favs); drawPlayer(); },
+  fav: () => { if (!S.u) return; if (favs[S.u]) delete favs[S.u]; else favs[S.u] = { u: S.u, t: S.t, s: S.s, k: S.k, d: S.len }; store.set('favs', favs); refresh(); }, none: () => { },
   lock: () => lock(true), onlyAudio: () => { audioOnly = true; orient('free'); drawPlayer(); }, seeVideo: () => { audioOnly = false; drawPlayer(); showUi(); },
   scale: SH.scale, speed: SH.speed, sleep: SH.sleep, queue: SH.queue, more: SH.more, eq: () => { SH.eq(); if (!presets) A.eqPresets(); },
   tracks: () => { SH.tracks(); A.info(); }, info: () => { tracks = null; SH.info(); A.info(); }, pickSub: () => { hideSheet(); A.pickSub(); },
@@ -292,15 +330,17 @@ const ACT = {
   hw: () => { prefs.hw = !prefs.hw; A.setHw(prefs.hw); drawSettings(); }, eqOn: () => { const e = eqNow(); e.on = !e.on; eqSet(e, true); },
   upd: () => A.checkUpdate(true), reload: () => { toast('Actualizando…'); reload(); }, doUpd: () => { $('#sheet').innerHTML = '<h3>Descargando…</h3><p>Puede tardar unos minutos. Al terminar, Android te pedirá «Instalar».</p>'; A.doUpdate(); }, noUpd: hideSheet
 };
+const refresh = () => { if (open) drawPlayer(); else drawMini(); };
 function decodeURIComponentSafe(s) { try { return decodeURIComponent(s); } catch (e) { return s; } }
 function dly(k, d) { if (k === 'ad') { audDelay += d; A.audioDelay(audDelay); } else { subDelay += d; A.subDelay(subDelay); } SH.tracks(); }
 
 document.addEventListener('click', e => {
-  const b = e.target.closest('button,[data-q]'); if (!b) return;
+  const b = e.target.closest('button,[data-q],[data-i]'); if (!b) return;
   const d = b.dataset;
   if (open && !locked) showUi();
   if (d.act) { ACT[d.act](); return; }
   if (d.tab) { tab = d.tab; store.set('tab', tab); search = null; mGroup = null; path = []; draw(); }
+  else if (d.fv !== undefined) { const x = listNow[+d.fv]; if (favs[x.u]) delete favs[x.u]; else favs[x.u] = { u: x.u, t: x.t, s: x.s, k: x.k, d: x.d }; store.set('favs', favs); b.classList.toggle('on', !!favs[x.u]); b.innerHTML = ic(favs[x.u] ? 'heartOn' : 'heart'); refresh(); }
   else if (d.i !== undefined) playList(listNow, +d.i);
   else if (d.go !== undefined) playList([going[+d.go]], 0);
   else if (d.vf !== undefined) { vFolder = d.vf; drawVideos(); $('#view').scrollTop = 0; }
@@ -318,6 +358,7 @@ document.addEventListener('click', e => {
   else if (d.st !== undefined) { A.subTrack(+d.st); if (tracks) tracks.subCur = +d.st; SH.tracks(); }
   else if (d.pre !== undefined) { const p = presets[+d.pre]; eqSet({ on: true, name: p.n, pre: p.pre, bands: p.bands }, true); }
   else if (d.theme) { theme = d.theme; store.set('theme', theme); paint(); drawSettings(); }
+  else if (d.seg === 'fx') { fx = d.v; store.set('fx', fx); paint(); drawSettings(); }
   else if (d.seg) { const v = d.seg === 'leave' ? d.v : +d.v; prefs[d.seg] = v; ({ leave: 'setLeave', subSize: 'setSubSize', boost: 'boost' }[d.seg] && A[{ leave: 'setLeave', subSize: 'setSubSize', boost: 'boost' }[d.seg]](v)); drawSettings(); }
 });
 $('#unlock').onclick = () => lock(false);
@@ -341,7 +382,8 @@ window.PP = {
     if (s.i < 0 && open) { closePlayer(); return; }
     if (isVideo() && s.vw && (s.vw !== o.vw || s.vh !== o.vh)) orient(s.vw >= s.vh ? 'land' : 'port');
     const same = ['u', 't', 's', 'v', 'playing', 'rate', 'repeat', 'shuffle', 'i'].every(k => o[k] === s[k]) && !o.sleep === !s.sleep;
-    if (!same) { if (!dragging) drawPlayer(); if (!open) drawMini(); if (o.playing !== s.playing && open) showUi(); }
+    document.body.classList.toggle('playing', !!s.playing && !s.buf);
+    if (!same) { if (!dragging) refresh(); if (o.playing !== s.playing && open) showUi(); }
     tick();
   },
   queue(q) { Q = q; if (sheetName === 'queue') SH.queue(); },
@@ -356,6 +398,6 @@ window.PP = {
   updateDone() { if (sheetName === 'upd') hideSheet(); }
 };
 addEventListener('resize', () => { if (open) drawPlayer(); });
-draw();
+draw(); drawMini();
 if (acc.read) A.library();
 A.checkUpdate(false);
