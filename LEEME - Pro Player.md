@@ -4,7 +4,7 @@ Reproductor propio de vídeo y música para el móvil (Xiaomi Redmi 13 Pro 5G) y
 
 - **Repositorio :** https://github.com/ProApks/pro-player
 - **Descarga :** https://github.com/ProApks/pro-player/releases/tag/ultima → `ProPlayer.apk`
-- **Estado (30-dic-2026):** primera versión publicada, compilada en GitHub. La interfaz está probada en navegador (393×873, 873×393 y 1280×720); **falta probarla en el Xiaomi y en la Junsun**.
+- **Estado (30-dic-2026):** publicada la 1.0.3 (44 MB), compilada y firmada en GitHub. La interfaz está probada en navegador (393×873, 873×393 y 1280×720); **falta probarla en el Xiaomi y en la Junsun**.
 
 ## 1. Qué hace
 | Pestaña | Funciones |
@@ -47,3 +47,8 @@ Escribir las novedades en `CAMBIOS.txt`, commit y push a `main`. GitHub Actions 
 
 ## 6. Ideas pendientes (no pedidas)
 Listas de reproducción propias, Código Pro (favoritas y por dónde ibas), carpetas de red (SMB/DLNA), carátula y título en la tarjeta Música de Pro Inicio, manejo con mando para el stick de TV.
+
+## 7. Historial
+- **1.0.3** (30-dic-2026) Primera versión con el aspecto de Pro Radio. La 1.0.1 no compiló (el servidor de librerías respondió 429; desde entonces el workflow reintenta) y la 1.0.2 tenía el diseño antiguo.
+
+Pendiente: que Francisco la pruebe en el Xiaomi y en la Junsun; después, añadirla a la guía para usuarios.
